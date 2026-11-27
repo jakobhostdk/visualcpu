@@ -105,6 +105,33 @@
     grid-template-rows:1fr !important;
   }
 
+  /* Tabs mode: one pane visible at a time, rest hidden but mounted */
+  main.panes.layout-tabs{
+    grid-template-columns:1fr !important;
+    grid-template-rows:34px 1fr !important;
+    gap:6px;
+  }
+  main.panes.layout-tabs .pane{grid-column:1; grid-row:2}
+  main.panes.layout-tabs .pane:not(.tab-active){
+    visibility:hidden; opacity:0; pointer-events:none;
+    position:absolute; left:-99999px; width:1px; height:1px;
+  }
+  .tabstrip{display:none; grid-column:1; grid-row:1;
+    align-items:stretch; gap:2px; overflow-x:auto; padding:0;
+    background:var(--panel-2); border:1px solid var(--rule)}
+  main.panes.layout-tabs .tabstrip{display:flex}
+  .tabstrip button{font:inherit; font-size:10px; letter-spacing:.2em; text-transform:uppercase;
+    background:transparent; border:0; border-right:1px solid var(--rule);
+    color:var(--ink-dim); padding:0 14px; cursor:pointer; transition:.15s;
+    display:flex; align-items:center; gap:8px}
+  .tabstrip button:last-child{border-right:0}
+  .tabstrip button::before{content:""; width:7px; height:7px; border-radius:50%;
+    background:#1a2d22; box-shadow:inset 0 0 2px #000}
+  .tabstrip button:hover{color:var(--phos)}
+  .tabstrip button.on{color:var(--amber); background:#15271b}
+  .tabstrip button.on::before{background:var(--amber); box-shadow:0 0 6px var(--amber)}
+  .tabstrip .sub{color:var(--phos-dim); font-size:9px}
+
   .pane{
     position:relative; min-width:0; min-height:0;
     border:1px solid var(--rule); background:var(--panel);
@@ -180,6 +207,7 @@
       <!-- populated by JS -->
     </div>
     <div class="layout-sw" id="layoutSw">
+      <button data-layout="tabs">Tabs</button>
       <button data-layout="grid" class="on">Grid</button>
       <button data-layout="row">Row</button>
       <button data-layout="col">Column</button>
@@ -187,7 +215,7 @@
   </header>
 
   <main class="panes layout-grid" id="panes" data-count="4">
-    <!-- populated by JS -->
+    <div class="tabstrip" id="tabstrip"></div>
   </main>
 
   <footer>
@@ -210,6 +238,7 @@ const BASE_W = 1280, BASE_H = 800;
 const state = {
   selected: new Set(CHIPS.map(c => c.id)),
   layout: 'grid',
+  active: CHIPS[0].id,
 };
 
 /* ─── build selector pills ─── */
@@ -228,6 +257,7 @@ document.querySelectorAll('#layoutSw button').forEach(b => {
   b.addEventListener('click', () => {
     state.layout = b.dataset.layout;
     document.querySelectorAll('#layoutSw button').forEach(x => x.classList.toggle('on', x === b));
+    saveState();
     render();
   });
 });
@@ -246,7 +276,7 @@ function render(){
   const count = activeChips.length;
   main.dataset.count = String(count);
   main.style.setProperty('--count', count);
-  main.classList.remove('layout-grid','layout-row','layout-col');
+  main.classList.remove('layout-grid','layout-row','layout-col','layout-tabs');
   main.classList.add('layout-'+state.layout);
 
   // preserve existing panes to avoid reloading iframes
@@ -262,10 +292,16 @@ function render(){
     }
   }
 
+  // Keep active tab pointing to a selected chip
+  if (!state.selected.has(state.active)){
+    state.active = activeChips.length ? activeChips[0].id : '';
+  }
+
   // empty-state
   if (count === 0){
+    document.getElementById('tabstrip').innerHTML = '';
     if (!main.querySelector('.empty')){
-      main.innerHTML = '';
+      [...main.children].forEach(c => { if (c.id !== 'tabstrip') c.remove(); });
       const d = document.createElement('div');
       d.className = 'empty';
       d.innerHTML = `<div class="big">◉ NO SIGNAL</div>
@@ -278,6 +314,18 @@ function render(){
   const emptyEl = main.querySelector('.empty');
   if (emptyEl) emptyEl.remove();
 
+  // tab strip
+  const tabstrip = document.getElementById('tabstrip');
+  tabstrip.innerHTML = '';
+  for (const c of activeChips){
+    const b = document.createElement('button');
+    b.dataset.id = c.id;
+    b.innerHTML = `<span>${c.short}</span><span class="sub">${c.year}</span>`;
+    if (c.id === state.active) b.classList.add('on');
+    b.addEventListener('click', () => { state.active = c.id; saveState(); render(); });
+    tabstrip.appendChild(b);
+  }
+
   // add/order panes
   for (const c of activeChips){
     let pane = existing[c.id];
@@ -285,6 +333,7 @@ function render(){
       pane = buildPane(c);
       ro.observe(pane.querySelector('.frame-wrap'));
     }
+    pane.classList.toggle('tab-active', c.id === state.active);
     main.appendChild(pane); // reorder by appending
   }
 
@@ -345,6 +394,7 @@ function saveState(){
   const q = new URLSearchParams();
   if (ids.length) q.set('cpu', ids.join(','));
   if (state.layout !== 'grid') q.set('layout', state.layout);
+  if (state.active && state.layout === 'tabs') q.set('tab', state.active);
   const h = q.toString();
   if (h) history.replaceState(null, '', '#'+h);
   else history.replaceState(null, '', location.pathname);
@@ -363,12 +413,14 @@ function loadState(){
     });
   }
   const layout = q.get('layout');
-  if (layout && ['grid','row','col'].includes(layout)){
+  if (layout && ['grid','row','col','tabs'].includes(layout)){
     state.layout = layout;
     document.querySelectorAll('#layoutSw button').forEach(x => {
       x.classList.toggle('on', x.dataset.layout === layout);
     });
   }
+  const tab = q.get('tab');
+  if (tab) state.active = tab;
 }
 
 loadState();
