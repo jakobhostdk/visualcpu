@@ -89,6 +89,8 @@
   main.panes[data-count="2"]{grid-template-columns:1fr 1fr; grid-template-rows:1fr}
   main.panes[data-count="3"]{grid-template-columns:1fr 1fr 1fr; grid-template-rows:1fr}
   main.panes[data-count="4"]{grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr}
+  main.panes[data-count="5"]{grid-template-columns:repeat(3, 1fr); grid-template-rows:1fr 1fr}
+  main.panes[data-count="6"]{grid-template-columns:repeat(3, 1fr); grid-template-rows:1fr 1fr}
 
   /* column mode */
   main.panes.layout-col[data-count="2"],
@@ -370,12 +372,21 @@ function fit(pane){
   if (!wrap || !ifr) return;
   const w = wrap.clientWidth, h = wrap.clientHeight;
   if (!w || !h) return;
-  const s = Math.min(w / BASE_W, h / BASE_H);
-  // center the scaled frame
-  const scaledW = BASE_W * s, scaledH = BASE_H * s;
-  const left = Math.max(0, (w - scaledW) / 2);
-  const top  = Math.max(0, (h - scaledH) / 2);
-  ifr.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
+  if (w >= 820 && h >= 540){
+    ifr.style.width = w + 'px';
+    ifr.style.height = h + 'px';
+    ifr.style.transform = 'none';
+    ifr.style.left = '0px';
+    ifr.style.top = '0px';
+  } else {
+    ifr.style.width = BASE_W + 'px';
+    ifr.style.height = BASE_H + 'px';
+    const s = Math.min(w / BASE_W, h / BASE_H);
+    const scaledW = BASE_W * s, scaledH = BASE_H * s;
+    const left = Math.max(0, (w - scaledW) / 2);
+    const top  = Math.max(0, (h - scaledH) / 2);
+    ifr.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
+  }
 }
 
 function toggle(id){
