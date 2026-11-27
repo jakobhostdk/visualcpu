@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VISUAL CPU — PHOSPHOR LAB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Major+Mono+Display&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#07100b; --bg-2:#0b1a12; --panel:#0d1a13; --panel-2:#112418;
+    --grid:rgba(60,180,120,.08);
+    --amber:#ffb000; --amber-dim:#a07000;
+    --phos:#4df28a; --phos-dim:#1f6b3a; --phos-hot:#c9ffde;
+    --cyan:#6ad2ff; --red:#ff4a4a;
+    --ink:#d9ffe6; --ink-dim:#6fa184;
+    --rule:#214a32; --scan:rgba(77,242,138,.035);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;
+    background:radial-gradient(1200px 800px at 20% -10%, #0e2419 0%, var(--bg) 60%) fixed, var(--bg);
+    color:var(--ink); font-family:'Share Tech Mono', ui-monospace, monospace;
+    font-size:13px; letter-spacing:.02em; overflow:hidden; user-select:none}
+  body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:60;
+    background:repeating-linear-gradient(0deg, transparent 0 2px, var(--scan) 2px 3px),
+      radial-gradient(1200px 800px at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%);
+    mix-blend-mode:screen}
+  body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:61;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='0.9' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.95  0 0 0 0 0.55  0 0 0 .08 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    opacity:.3; mix-blend-mode:screen}
+
+  .app{display:grid; grid-template-rows:56px 1fr 26px; height:100%; position:relative; z-index:1}
+  header.top{
+    display:flex; align-items:center; gap:24px; padding:0 20px;
+    border-bottom:1px solid var(--rule);
+    background:linear-gradient(180deg, #0b1a13 0%, #091510 100%);
+    position:relative;
+  }
+  header.top::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px;
+    background:linear-gradient(90deg, transparent, var(--phos) 50%, transparent); opacity:.6}
+  .brand{font-family:'Major Mono Display', monospace;
+    color:var(--phos); text-shadow:0 0 12px rgba(77,242,138,.55);
+    font-size:20px; letter-spacing:.18em}
+  .brand .dot{color:var(--amber); text-shadow:0 0 10px rgba(255,176,0,.6)}
+  .tag{font-size:10px; letter-spacing:.3em; text-transform:uppercase; color:var(--ink-dim)}
+
+  .selector{display:flex; gap:8px; margin-left:auto}
+  .chip-btn{
+    font:inherit; font-size:11px; letter-spacing:.22em; text-transform:uppercase;
+    background:transparent; border:1px solid var(--rule); color:var(--ink-dim);
+    padding:6px 12px; cursor:pointer; transition:.15s;
+    display:flex; align-items:center; gap:8px;
+    position:relative;
+  }
+  .chip-btn::before{
+    content:""; width:7px; height:7px; border-radius:50%;
+    background:#1a2d22; box-shadow:inset 0 0 2px #000;
+  }
+  .chip-btn:hover{border-color:var(--phos-dim); color:var(--ink)}
+  .chip-btn.on{color:var(--phos); border-color:var(--phos);
+    text-shadow:0 0 6px rgba(77,242,138,.4);
+    background:rgba(77,242,138,.05)}
+  .chip-btn.on::before{background:var(--phos); box-shadow:0 0 8px var(--phos)}
+  .chip-btn .yr{color:var(--phos-dim); font-size:9px; letter-spacing:.15em}
+  .chip-btn.on .yr{color:var(--phos-dim)}
+
+  .layout-sw{display:flex; gap:1px; background:var(--rule); border:1px solid var(--rule)}
+  .layout-sw button{
+    font:inherit; font-size:10px; letter-spacing:.25em; text-transform:uppercase;
+    background:var(--panel-2); color:var(--ink-dim); border:0;
+    padding:7px 11px; cursor:pointer; transition:.15s;
+  }
+  .layout-sw button:hover{color:var(--phos)}
+  .layout-sw button.on{color:var(--amber); background:#15271b}
+
+  main.panes{
+    position:relative;
+    padding:12px;
+    overflow:hidden;
+    min-height:0;
+    display:grid;
+    gap:12px;
+    transition:grid-template-columns .25s ease, grid-template-rows .25s ease;
+  }
+  main.panes[data-count="0"]{place-items:center}
+  main.panes[data-count="1"]{grid-template-columns:1fr; grid-template-rows:1fr}
+  main.panes[data-count="2"]{grid-template-columns:1fr 1fr; grid-template-rows:1fr}
+  main.panes[data-count="3"]{grid-template-columns:1fr 1fr 1fr; grid-template-rows:1fr}
+  main.panes[data-count="4"]{grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr}
+
+  /* column mode */
+  main.panes.layout-col[data-count="2"],
+  main.panes.layout-col[data-count="3"],
+  main.panes.layout-col[data-count="4"]{
+    grid-template-columns:1fr !important;
+    grid-template-rows:repeat(var(--count), 1fr) !important;
+  }
+  /* row mode */
+  main.panes.layout-row[data-count="2"],
+  main.panes.layout-row[data-count="3"],
+  main.panes.layout-row[data-count="4"]{
+    grid-template-columns:repeat(var(--count), 1fr) !important;
+    grid-template-rows:1fr !important;
+  }
+
+  .pane{
+    position:relative; min-width:0; min-height:0;
+    border:1px solid var(--rule); background:var(--panel);
+    display:flex; flex-direction:column;
+    box-shadow:0 0 0 1px rgba(0,0,0,.4);
+  }
+  .pane::before{
+    content:""; position:absolute; left:0; right:0; top:-1px; height:1px;
+    background:linear-gradient(90deg, transparent, var(--phos) 50%, transparent);
+    opacity:.5;
+  }
+  .pane-head{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 14px;
+    background:linear-gradient(180deg, #0d1a13 0%, #0a1510 100%);
+    border-bottom:1px solid var(--rule);
+    font-size:10px; letter-spacing:.3em; text-transform:uppercase;
+    color:var(--phos);
+  }
+  .pane-head .tag{font-family:'VT323', monospace;
+    background:var(--phos); color:#001609;
+    padding:1px 6px; letter-spacing:.1em; font-size:13px; text-shadow:none}
+  .pane-head .name{font-weight:normal}
+  .pane-head .year{color:var(--ink-dim); letter-spacing:.2em; font-size:9px; margin-left:auto}
+  .pane-head .open{
+    color:var(--ink-dim); text-decoration:none; letter-spacing:.2em;
+    font-size:10px; padding:2px 8px;
+    border:1px solid var(--rule); transition:.15s;
+  }
+  .pane-head .open:hover{color:var(--amber); border-color:var(--amber)}
+
+  .frame-wrap{
+    position:relative; flex:1; overflow:hidden;
+    background:#050c08;
+  }
+  .frame-wrap iframe{
+    position:absolute; top:0; left:0;
+    width:1280px; height:800px;
+    border:0;
+    transform-origin: 0 0;
+    background:#07100b;
+  }
+  .frame-wrap .ldg{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--phos-dim); font-size:10px; letter-spacing:.3em;
+    text-transform:uppercase; pointer-events:none;
+  }
+
+  footer{
+    display:flex; align-items:center; gap:18px; padding:0 20px;
+    border-top:1px solid var(--rule); background:#060e09;
+    font-size:10px; letter-spacing:.25em; text-transform:uppercase; color:var(--ink-dim);
+  }
+  footer b{color:var(--phos); font-family:'VT323'; font-size:14px; letter-spacing:.05em}
+  footer .spacer{flex:1}
+
+  .empty{
+    display:flex; flex-direction:column; align-items:center; gap:12px;
+    color:var(--ink-dim); text-align:center;
+    font-size:11px; letter-spacing:.3em; text-transform:uppercase;
+  }
+  .empty .big{font-family:'Major Mono Display'; color:var(--phos-dim);
+    font-size:28px; letter-spacing:.3em; text-shadow:0 0 10px rgba(77,242,138,.2)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">VISUAL<span class="dot"> · </span>CPU</div>
+    <div class="tag">Compare · Four Classics · 1976 → 1985</div>
+    <div class="selector" id="selector">
+      <!-- populated by JS -->
+    </div>
+    <div class="layout-sw" id="layoutSw">
+      <button data-layout="grid" class="on">Grid</button>
+      <button data-layout="row">Row</button>
+      <button data-layout="col">Column</button>
+    </div>
+  </header>
+
+  <main class="panes layout-grid" id="panes" data-count="4">
+    <!-- populated by JS -->
+  </main>
+
+  <footer>
+    <span>SYSTEM</span><b>— comparison deck —</b>
+    <span class="spacer"></span>
+    <span>Phosphor Lab · <b>visualcpu.traeck.it</b></span>
+  </footer>
+</div>
+
+<script>
+const CHIPS = [
+  { id:'z80',    name:'Zilog · Z80',       short:'Z80',    year:1976, host:'visualz80.traeck.it' },
+  { id:'x86',    name:'Intel · 8086',      short:'8086',   year:1978, host:'visualx86.traeck.it' },
+  { id:'m68000', name:'Motorola · 68000',  short:'68000',  year:1979, host:'visualm68000.traeck.it' },
+  { id:'arm',    name:'Acorn · ARM1',      short:'ARM',    year:1985, host:'visualarm.traeck.it' },
+];
+const BASE_W = 1280, BASE_H = 800;
+
+/* ─── state ─── */
+const state = {
+  selected: new Set(CHIPS.map(c => c.id)),
+  layout: 'grid',
+};
+
+/* ─── build selector pills ─── */
+const sel = document.getElementById('selector');
+for (const c of CHIPS){
+  const b = document.createElement('button');
+  b.className = 'chip-btn' + (state.selected.has(c.id) ? ' on' : '');
+  b.dataset.id = c.id;
+  b.innerHTML = `${c.short}<span class="yr">${c.year}</span>`;
+  b.addEventListener('click', () => toggle(c.id));
+  sel.appendChild(b);
+}
+
+/* ─── layout switcher ─── */
+document.querySelectorAll('#layoutSw button').forEach(b => {
+  b.addEventListener('click', () => {
+    state.layout = b.dataset.layout;
+    document.querySelectorAll('#layoutSw button').forEach(x => x.classList.toggle('on', x === b));
+    render();
+  });
+});
+
+/* ─── render panes ─── */
+const main = document.getElementById('panes');
+const ro = new ResizeObserver(entries => {
+  for (const e of entries){
+    const pane = e.target.closest('.pane');
+    if (pane) fit(pane);
+  }
+});
+
+function render(){
+  const activeChips = CHIPS.filter(c => state.selected.has(c.id));
+  const count = activeChips.length;
+  main.dataset.count = String(count);
+  main.style.setProperty('--count', count);
+  main.classList.remove('layout-grid','layout-row','layout-col');
+  main.classList.add('layout-'+state.layout);
+
+  // preserve existing panes to avoid reloading iframes
+  const existing = {};
+  main.querySelectorAll('.pane').forEach(p => existing[p.dataset.id] = p);
+
+  // remove panes no longer selected
+  for (const id of Object.keys(existing)){
+    if (!state.selected.has(id)){
+      ro.unobserve(existing[id].querySelector('.frame-wrap'));
+      existing[id].remove();
+      delete existing[id];
+    }
+  }
+
+  // empty-state
+  if (count === 0){
+    if (!main.querySelector('.empty')){
+      main.innerHTML = '';
+      const d = document.createElement('div');
+      d.className = 'empty';
+      d.innerHTML = `<div class="big">◉ NO SIGNAL</div>
+        <div>select one or more chips above to begin comparing</div>`;
+      main.appendChild(d);
+    }
+    return;
+  }
+  // remove empty if still there
+  const emptyEl = main.querySelector('.empty');
+  if (emptyEl) emptyEl.remove();
+
+  // add/order panes
+  for (const c of activeChips){
+    let pane = existing[c.id];
+    if (!pane){
+      pane = buildPane(c);
+      ro.observe(pane.querySelector('.frame-wrap'));
+    }
+    main.appendChild(pane); // reorder by appending
+  }
+
+  // fit all
+  requestAnimationFrame(() => {
+    main.querySelectorAll('.pane').forEach(fit);
+  });
+}
+
+function buildPane(c){
+  const pane = document.createElement('section');
+  pane.className = 'pane';
+  pane.dataset.id = c.id;
+  pane.innerHTML = `
+    <div class="pane-head">
+      <span class="tag">${c.short}</span>
+      <span class="name">${c.name}</span>
+      <span class="year">${c.year}</span>
+      <a class="open" href="https://${c.host}" target="_blank" rel="noopener">↗ OPEN</a>
+    </div>
+    <div class="frame-wrap">
+      <div class="ldg">loading ${c.host}…</div>
+      <iframe src="https://${c.host}" loading="lazy" referrerpolicy="no-referrer"></iframe>
+    </div>`;
+  const ifr = pane.querySelector('iframe');
+  const ldg = pane.querySelector('.ldg');
+  ifr.addEventListener('load', () => ldg.remove());
+  return pane;
+}
+
+function fit(pane){
+  const wrap = pane.querySelector('.frame-wrap');
+  const ifr = pane.querySelector('iframe');
+  if (!wrap || !ifr) return;
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h) return;
+  const s = Math.min(w / BASE_W, h / BASE_H);
+  // center the scaled frame
+  const scaledW = BASE_W * s, scaledH = BASE_H * s;
+  const left = Math.max(0, (w - scaledW) / 2);
+  const top  = Math.max(0, (h - scaledH) / 2);
+  ifr.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
+}
+
+function toggle(id){
+  if (state.selected.has(id)) state.selected.delete(id);
+  else state.selected.add(id);
+  // update pill
+  const btn = document.querySelector(`.chip-btn[data-id="${id}"]`);
+  if (btn) btn.classList.toggle('on', state.selected.has(id));
+  saveState();
+  render();
+}
+
+/* ─── state persistence (hash) ─── */
+function saveState(){
+  const ids = CHIPS.map(c => c.id).filter(id => state.selected.has(id));
+  const q = new URLSearchParams();
+  if (ids.length) q.set('cpu', ids.join(','));
+  if (state.layout !== 'grid') q.set('layout', state.layout);
+  const h = q.toString();
+  if (h) history.replaceState(null, '', '#'+h);
+  else history.replaceState(null, '', location.pathname);
+}
+function loadState(){
+  const h = location.hash.slice(1);
+  if (!h) return;
+  const q = new URLSearchParams(h);
+  const cpu = q.get('cpu');
+  if (cpu){
+    const ids = new Set(cpu.split(',').map(s => s.trim()).filter(Boolean));
+    state.selected.clear();
+    for (const c of CHIPS) if (ids.has(c.id)) state.selected.add(c.id);
+    document.querySelectorAll('.chip-btn').forEach(b => {
+      b.classList.toggle('on', state.selected.has(b.dataset.id));
+    });
+  }
+  const layout = q.get('layout');
+  if (layout && ['grid','row','col'].includes(layout)){
+    state.layout = layout;
+    document.querySelectorAll('#layoutSw button').forEach(x => {
+      x.classList.toggle('on', x.dataset.layout === layout);
+    });
+  }
+}
+
+loadState();
+render();
+
+window.addEventListener('resize', () => {
+  main.querySelectorAll('.pane').forEach(fit);
+});
+</script>
+</body>
+</html>
